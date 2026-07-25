@@ -89,9 +89,9 @@ impl AsAgent for MongoDbInsertManyAgent {
     ) -> Result<(), AgentError> {
         let collection = get_collection_from_config(self).await?;
 
-        let arr = value
-            .as_array()
-            .ok_or_else(|| AgentError::InvalidValue("insert_many requires an array as input".into()))?;
+        let arr = value.as_array().ok_or_else(|| {
+            AgentError::InvalidValue("insert_many requires an array as input".into())
+        })?;
 
         let docs: Result<Vec<Document>, AgentError> =
             arr.iter().map(agent_value_to_document).collect();

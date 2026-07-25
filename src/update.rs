@@ -47,8 +47,9 @@ impl AsAgent for MongoDbUpdateOneAgent {
         let collection = get_collection_from_config(self).await?;
         let filter = build_filter(self, &value, CONFIG_FILTER)?;
 
-        let update = parse_optional_document(self, CONFIG_UPDATE)?
-            .ok_or_else(|| AgentError::InvalidValue("update_one requires 'update' config".into()))?;
+        let update = parse_optional_document(self, CONFIG_UPDATE)?.ok_or_else(|| {
+            AgentError::InvalidValue("update_one requires 'update' config".into())
+        })?;
 
         let config = self.configs()?;
         let mut options = UpdateOptions::default();
@@ -104,8 +105,9 @@ impl AsAgent for MongoDbUpdateManyAgent {
         let collection = get_collection_from_config(self).await?;
         let filter = build_filter(self, &value, CONFIG_FILTER)?;
 
-        let update = parse_optional_document(self, CONFIG_UPDATE)?
-            .ok_or_else(|| AgentError::InvalidValue("update_many requires 'update' config".into()))?;
+        let update = parse_optional_document(self, CONFIG_UPDATE)?.ok_or_else(|| {
+            AgentError::InvalidValue("update_many requires 'update' config".into())
+        })?;
 
         let config = self.configs()?;
         let mut options = UpdateOptions::default();
@@ -167,8 +169,9 @@ impl AsAgent for MongoDbReplaceOneAgent {
         let collection = get_collection_from_config(self).await?;
 
         // Filter comes from config (input value is used as replacement document)
-        let filter = parse_optional_document(self, CONFIG_FILTER)?
-            .ok_or_else(|| AgentError::InvalidValue("replace_one requires 'filter' config".into()))?;
+        let filter = parse_optional_document(self, CONFIG_FILTER)?.ok_or_else(|| {
+            AgentError::InvalidValue("replace_one requires 'filter' config".into())
+        })?;
 
         // Convert input value to replacement document
         let replacement = agent_value_to_document(&value)?;
