@@ -14,11 +14,11 @@ serde_json = "1"
 mongodb = "3.2"
 bson = "2.13"
 
-modular-agent-core = "0.22.0"
+modular-agent-core = "0.26.0"
 
 [features]
 default = ["image"]
 image = []
 
 # [patch.crates-io]
-# modular-agent-core = { path = "../modular-agent-core/modular-agent-core" }
+# modular-agent-core = { path = "../modular-agent/crates/modular-agent-core" }
