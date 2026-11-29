@@ -1,2 +1,2 @@
 name: modular-agent-mongodb
-description: MongoDB CRUD agents
+description: MongoDB document database modules (CRUD, aggregation, schema exploration)
