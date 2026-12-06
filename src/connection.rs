@@ -1,8 +1,7 @@
-use std::collections::BTreeMap;
-use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::Duration;
 
 use bson::Document;
-use modular_agent_core::{Error, Module, Result};
+use modular_agent_core::{ModularAgent, Module, Resource, ResourceOptions, Result};
 use mongodb::{Client, Collection, Database};
 
 use crate::find::MongoDbFindModule;
@@ -15,30 +14,23 @@ pub(crate) static GLOBAL_DATABASE: &str = "mongodb_database";
 static ENV_URI: &str = "MONGODB_URI";
 static DEFAULT_URI: &str = "mongodb://localhost:27017";
 
-static CLIENT_MAP: OnceLock<Mutex<BTreeMap<String, Client>>> = OnceLock::new();
+/// How long a client outlives its last user: a module takes it only to get
+/// a database handle.
+const CLIENT_IDLE: Duration = Duration::from_secs(60);
 
-fn clients() -> Result<MutexGuard<'static, BTreeMap<String, Client>>> {
-    CLIENT_MAP
-        .get_or_init(|| Mutex::new(BTreeMap::new()))
-        .lock()
-        .map_err(|_| Error::IoError("MongoDB connection cache lock poisoned".to_string()))
-}
-
-/// Returns the cached client for `uri`, creating it on first use. A `Client`
-/// owns a connection pool and clones share it, so one per URI is all a
-/// process needs.
-async fn get_client(uri: &str) -> Result<Client> {
-    if let Some(client) = clients()?.get(uri).cloned() {
-        return Ok(client);
-    }
-
-    // Created outside the lock, which cannot be held across an await. If two
-    // tasks race here, the first insert wins and the other client is dropped.
-    let client = Client::with_uri_str(uri)
-        .await
-        .map_err(|e| io_err("connection", e))?;
-
-    Ok(clients()?.entry(uri.to_string()).or_insert(client).clone())
+/// The client for `uri`, shared by the modules that use it. A `Client` owns a
+/// connection pool, so one per URI is all a process needs.
+async fn get_client(ma: &ModularAgent, uri: &str) -> Result<Resource<Client>> {
+    ma.resource_with(
+        uri.to_string(),
+        ResourceOptions::new().idle(CLIENT_IDLE),
+        || async {
+            Client::with_uri_str(uri)
+                .await
+                .map_err(|e| io_err("connection", e))
+        },
+    )
+    .await
 }
 
 /// Expands the shorthand forms into a MongoDB URI.
@@ -79,7 +71,7 @@ pub(crate) async fn database<T: Module>(module: &T, params: &Params<'_>) -> Resu
         global(GLOBAL_URI).as_deref(),
         std::env::var(ENV_URI).ok().as_deref(),
     ]);
-    let client = get_client(&uri).await?;
+    let client = get_client(module.ma(), &uri).await?;
 
     if let Some(name) = params.string(KEY_DATABASE)? {
         return Ok(client.database(&name));
@@ -126,7 +118,7 @@ pub(crate) mod test_support {
 
     pub(crate) async fn test_database() -> Database {
         let uri = std::env::var("MONGODB_TEST_URI").unwrap_or_else(|_| DEFAULT_URI.to_string());
-        // Not the shared cache: each test has its own runtime, and a client
+        // Not the shared client: each test has its own runtime, and a client
         // stops working once the runtime that created it shuts down.
         Client::with_uri_str(&uri)
             .await
