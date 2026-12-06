@@ -314,7 +314,7 @@ With `allow_empty_filter` on, the filter `{}` is accepted and deletes every docu
 
 ## Architecture
 
-Clients are cached process-wide, keyed by connection URI. A MongoDB client owns its connection pool, so every module pointing at the same server shares one pool.
+Clients are shared, keyed by connection URI, and released a minute after their last use. A MongoDB client owns its connection pool, so every module pointing at the same server shares one pool.
 
 ## Testing
 

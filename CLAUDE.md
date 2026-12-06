@@ -93,8 +93,9 @@ database user with the `read` role.
 - The two global configs are declared once, on `MongoDbFindModule`, and read by every
   module through `ma.get_global_configs(MongoDbFindModule::DEF_NAME)` (same pattern as
   `SlackPostModule`). That is why the struct is `pub(crate)` while the others are private.
-- `static CLIENT_MAP: OnceLock<Mutex<BTreeMap<String, Client>>>` keyed by URI. A `Client`
-  owns its pool; the client is created outside the lock because creation is async.
+- The `Client` is a core resource (`ModularAgent::resource_with`) keyed by URI and
+  released 60 s after its last use. A `Client` owns its pool, and a database or
+  collection handle keeps a reference of its own to it.
 
 ## Errors
 
